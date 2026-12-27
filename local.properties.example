@@ -1,0 +1,4 @@
+# Copy to local.properties (do NOT commit local.properties)
+sdk.dir=C:\\Users\\<YOUR_USER>\\AppData\\Local\\Android\\Sdk
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
