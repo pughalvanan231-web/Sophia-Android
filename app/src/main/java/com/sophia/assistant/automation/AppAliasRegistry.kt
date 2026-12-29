@@ -12,6 +12,7 @@ object AppAliasRegistry {
      */
     private val ALIAS_CANDIDATES: Map<String, List<String>> = mapOf(
         "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
+        "whatsapp business" to listOf("com.whatsapp.w4b", "com.whatsapp"),
         "chrome" to listOf("com.android.chrome"),
         "google chrome" to listOf("com.android.chrome"),
         "youtube" to listOf("com.google.android.youtube"),
@@ -35,6 +36,10 @@ object AppAliasRegistry {
         "calendar" to listOf("com.google.android.calendar", "com.android.calendar", "com.xiaomi.calendar"),
         "clock" to listOf("com.google.android.deskclock", "com.android.deskclock"),
         "notes" to listOf("com.miui.notes", "com.google.android.keep"),
+        "note" to listOf("com.miui.notes", "com.google.android.keep"),
+        "notepad" to listOf("com.miui.notes", "com.google.android.keep"),
+        "mi notes" to listOf("com.miui.notes"),
+        "keep" to listOf("com.google.android.keep"),
         "gallery" to listOf("com.miui.gallery", "com.google.android.apps.photos"),
         "photos" to listOf("com.google.android.apps.photos", "com.miui.gallery"),
         "instagram" to listOf("com.instagram.android"),
@@ -92,6 +97,9 @@ object AppAliasRegistry {
         }
         return partialMatch
     }
+
+    fun isKnownAlias(alias: String): Boolean =
+        ALIAS_CANDIDATES.containsKey(alias.trim().lowercase())
 
     fun getPrimaryAliasPackage(alias: String): String? =
         ALIAS_CANDIDATES[alias.trim().lowercase()]?.firstOrNull()

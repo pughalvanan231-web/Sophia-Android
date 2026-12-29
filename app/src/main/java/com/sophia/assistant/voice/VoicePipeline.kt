@@ -201,6 +201,19 @@ class VoicePipeline(
                                 onStateChange(AssistantState.IDLE)
                             }
                         }
+                        SpeechRecognizer.ERROR_CLIENT -> {
+                            // MIUI/HyperOS occasionally throws ERROR_CLIENT (5) on reuse; recreate cleanly
+                            try {
+                                speechRecognizer?.destroy()
+                            } catch (_: Throwable) {
+                            }
+                            speechRecognizer = null
+                            if (continuousListening && !isSpeaking) {
+                                scheduleRestart(600L)
+                            } else if (!isSpeaking) {
+                                onStateChange(AssistantState.IDLE)
+                            }
+                        }
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                             continuousListening = false
                             onError("Microphone permission is required for voice listening.")

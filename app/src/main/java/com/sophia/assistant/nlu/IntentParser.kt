@@ -1,5 +1,6 @@
 package com.sophia.assistant.nlu
 
+import com.sophia.assistant.automation.AppAliasRegistry
 import com.sophia.assistant.model.IntentContext
 import com.sophia.assistant.model.IntentStep
 import com.sophia.assistant.model.ParsedIntent
@@ -36,6 +37,8 @@ class IntentParser(
         private val STT_RIGHT_REGEX = Regex("\\bright\\b(?!\\s+click\\b)(?=\\s+\\S)")
         private val STT_RAT_REGEX = Regex("\\brat\\b(?=\\s+\\S)")
         private val STT_TIP_REGEX = Regex("\\btip\\b(?=\\s+\\S)")
+        private val GREETING_TYPING_FILLER_REGEX =
+            Regex("^a\\s+(hello|hi|hey|good morning|good afternoon|good evening|good night|thanks|thank you|ok|okay|yes|no|bye)$")
 
         val SYSTEM_PROMPT = """
             You are Sophia's Android voice-control intent parser.
@@ -89,6 +92,21 @@ class IntentParser(
             Few-shot examples:
             User: "open whatsapp"
             Output: {"action": "open_app", "args": {"target": "com.whatsapp"}, "needs_confirmation": false, "reply": "Opening WhatsApp."}
+
+            User: "whatsapp"
+            Output: {"action": "open_app", "args": {"target": "whatsapp"}, "needs_confirmation": false, "reply": "Opening WhatsApp."}
+
+            User: "create a new note"
+            Output: {"action": "tap_text", "args": {"text": "New note"}, "needs_confirmation": false, "reply": "Creating a new note."}
+
+            User: "go to pugal vaanam chat"
+            Output: {"action": "tap_text", "args": {"text": "pugal vaanam"}, "needs_confirmation": false, "reply": "Opening pugal vaanam chat."}
+
+            User: "hello"
+            Output: {"action": "answer_question", "args": {"question": "hello"}, "needs_confirmation": false, "reply": "Hello! How can I help you?"}
+
+            User: "write a hello"
+            Output: {"action": "type_text", "args": {"text": "hello"}, "needs_confirmation": false, "reply": "Typing hello."}
 
             User: "open chrome"
             Output: {"action": "open_app", "args": {"target": "com.android.chrome"}, "needs_confirmation": false, "reply": "Opening Chrome."}
@@ -314,6 +332,54 @@ class IntentParser(
     fun ruleParse(normalizedText: String): ParsedIntent {
         if (normalizedText.isBlank()) return fallbackUnknown()
 
+        // 0. Greetings and conversational phrases
+        when (normalizedText) {
+            "hello", "hi", "hey", "hey sophia", "hi sophia" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "Hello! How can I help you?"
+            )
+            "good morning" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "Good morning! Ready when you are."
+            )
+            "good afternoon" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "Good afternoon! How can I help?"
+            )
+            "good evening" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "Good evening! How can I help?"
+            )
+            "good night" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "Good night!"
+            )
+            "how are you" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "I'm doing great and ready to help!"
+            )
+            "thanks", "thank you" -> return ParsedIntent(
+                action = SophiaActions.ANSWER_QUESTION,
+                args = mapOf("question" to normalizedText),
+                reply = "You're welcome!"
+            )
+        }
+
+        // 0b. Create a new note (e.g. inside Notes app)
+        if (Regex("^(?:create|make|add|start|open)(?:\\s+a)?\\s+new\\s+note$|^new\\s+note$").matches(normalizedText)) {
+            return ParsedIntent(
+                action = SophiaActions.TAP_TEXT,
+                args = mapOf("text" to "New note"),
+                reply = "Creating a new note."
+            )
+        }
+
         val googleRegex = Regex("^(?:google|search(?:\\s+in\\s+google|\\s+on\\s+google|\\s+google)?)(?:\\s+(?:about|for))?\\s*(.*)$")
         val googleMatch = googleRegex.find(normalizedText)
         if (googleMatch != null && ("google" in normalizedText || normalizedText.startsWith("search"))) {
@@ -355,7 +421,8 @@ class IntentParser(
         }
 
         Regex("^(?:type|write)\\s+(.+)$").find(normalizedText)?.let { m ->
-            val text = m.groupValues[1].trim()
+            val rawTyped = m.groupValues[1].trim()
+            val text = GREETING_TYPING_FILLER_REGEX.replace(rawTyped, "$1")
             return ParsedIntent(
                 action = SophiaActions.TYPE_TEXT,
                 args = mapOf("text" to text),
@@ -480,6 +547,28 @@ class IntentParser(
             }
         }
 
+        // 13b. Go to / open <contact> chat or screen element (e.g. "go to pugal vaanam chat")
+        Regex("^(?:go to|open|select|switch to)\\s+(.+?)\\s+(?:chat|conversation|dm|profile|tab|page)$").find(normalizedText)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty()) {
+                return ParsedIntent(
+                    action = SophiaActions.TAP_TEXT,
+                    args = mapOf("text" to target),
+                    reply = "Opening $target."
+                )
+            }
+        }
+        Regex("^go to\\s+(.+)$").find(normalizedText)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty()) {
+                return ParsedIntent(
+                    action = SophiaActions.TAP_TEXT,
+                    args = mapOf("text" to target),
+                    reply = "Going to $target."
+                )
+            }
+        }
+
         // 14. Open URL or App
         Regex("^(?:open|launch|start)\\s+(.+)$").find(normalizedText)?.let { m ->
             val target = m.groupValues[1].trim()
@@ -499,6 +588,15 @@ class IntentParser(
                 action = SophiaActions.OPEN_APP,
                 args = mapOf("target" to target),
                 reply = "Opening $target."
+            )
+        }
+
+        // 15. Bare app name (e.g. "whatsapp", "notepad", "youtube")
+        if (AppAliasRegistry.isKnownAlias(normalizedText)) {
+            return ParsedIntent(
+                action = SophiaActions.OPEN_APP,
+                args = mapOf("target" to normalizedText),
+                reply = "Opening $normalizedText."
             )
         }
 

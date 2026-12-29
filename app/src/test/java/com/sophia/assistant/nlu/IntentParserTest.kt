@@ -116,4 +116,31 @@ class IntentParserTest {
         assertTrue(formatted.contains("com.whatsapp"))
         assertTrue(formatted.contains("User Command: tap send"))
     }
+
+    @Test
+    fun `ruleParse handles bare app names, greetings, new note, chat navigation, and write a hello`() {
+        val bareApp = parser.ruleParse(parser.normalizeCommand("WhatsApp"))
+        assertEquals(SophiaActions.OPEN_APP, bareApp.action)
+        assertEquals("whatsapp", bareApp.args["target"])
+
+        val notepad = parser.ruleParse(parser.normalizeCommand("open Notepad"))
+        assertEquals(SophiaActions.OPEN_APP, notepad.action)
+        assertEquals("notepad", notepad.args["target"])
+
+        val newNote = parser.ruleParse(parser.normalizeCommand("create a new note"))
+        assertEquals(SophiaActions.TAP_TEXT, newNote.action)
+        assertEquals("New note", newNote.args["text"])
+
+        val writeHello = parser.ruleParse(parser.normalizeCommand("write a hello"))
+        assertEquals(SophiaActions.TYPE_TEXT, writeHello.action)
+        assertEquals("hello", writeHello.args["text"])
+
+        val chatNav = parser.ruleParse(parser.normalizeCommand("go to pugal Vaanam chat"))
+        assertEquals(SophiaActions.TAP_TEXT, chatNav.action)
+        assertEquals("pugal vaanam", chatNav.args["text"])
+
+        val greeting = parser.ruleParse(parser.normalizeCommand("good morning"))
+        assertEquals(SophiaActions.ANSWER_QUESTION, greeting.action)
+        assertTrue(greeting.reply.contains("Good morning"))
+    }
 }
