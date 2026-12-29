@@ -111,6 +111,7 @@ fun SophiaAppScreen(vm: SophiaViewModel = viewModel()) {
     val settings by vm.settings.collectAsState()
     val updateStatus by vm.updateStatus.collectAsState()
     val isUpdating by vm.isUpdating.collectAsState()
+    val reportStatus by vm.reportStatus.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -259,6 +260,7 @@ fun SophiaAppScreen(vm: SophiaViewModel = viewModel()) {
                     settings = settings,
                     updateStatus = updateStatus,
                     isUpdating = isUpdating,
+                    reportStatus = reportStatus,
                     onProviderChange = { vm.updateProvider(it) },
                     onGroqKeyChange = { vm.updateGroqKey(it) },
                     onOpenRouterKeyChange = { vm.updateOpenRouterKey(it) },
@@ -267,7 +269,8 @@ fun SophiaAppScreen(vm: SophiaViewModel = viewModel()) {
                     onConfirmChange = { vm.updateConfirmationRequired(it) },
                     onDryRunChange = { vm.updateDryRun(it) },
                     onUpdateRepoChange = { vm.updateRepoSlug(it) },
-                    onCheckUpdate = { vm.checkAndInstallUpdate() }
+                    onCheckUpdate = { vm.checkAndInstallUpdate() },
+                    onDownloadReport = { vm.downloadReport() }
                 )
             }
         }
@@ -549,6 +552,7 @@ private fun SettingsTab(
     settings: SettingsUiState,
     updateStatus: String,
     isUpdating: Boolean,
+    reportStatus: String,
     onProviderChange: (LlmProvider) -> Unit,
     onGroqKeyChange: (String) -> Unit,
     onOpenRouterKeyChange: (String) -> Unit,
@@ -557,7 +561,8 @@ private fun SettingsTab(
     onConfirmChange: (Boolean) -> Unit,
     onDryRunChange: (Boolean) -> Unit,
     onUpdateRepoChange: (String) -> Unit,
-    onCheckUpdate: () -> Unit
+    onCheckUpdate: () -> Unit,
+    onDownloadReport: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -641,6 +646,22 @@ private fun SettingsTab(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("Development & Diagnostics", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(
+            onClick = onDownloadReport,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Download Report")
+        }
+        if (reportStatus.isNotBlank()) {
+            Text(
+                text = reportStatus,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

@@ -15,6 +15,7 @@ import com.sophia.assistant.BuildConfig
 import com.sophia.assistant.automation.ShizukuExecutor
 import com.sophia.assistant.automation.SophiaAccessibilityService
 import com.sophia.assistant.model.LlmProvider
+import com.sophia.assistant.storage.ReportExporter
 import com.sophia.assistant.storage.SettingsRepository
 import com.sophia.assistant.update.AppUpdater
 import com.sophia.assistant.update.UpdateCheckResult
@@ -23,10 +24,12 @@ import com.sophia.assistant.voice.ChatLogEntry
 import com.sophia.assistant.voice.PendingConfirmation
 import com.sophia.assistant.voice.SophiaForegroundService
 import com.sophia.assistant.voice.SophiaServiceBridge
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PermissionChecklistState(
     val micGranted: Boolean = false,
@@ -62,6 +65,9 @@ class SophiaViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _isUpdating = MutableStateFlow(false)
     val isUpdating: StateFlow<Boolean> = _isUpdating.asStateFlow()
+
+    private val _reportStatus = MutableStateFlow("")
+    val reportStatus: StateFlow<String> = _reportStatus.asStateFlow()
 
     val isServiceRunning: StateFlow<Boolean> = SophiaServiceBridge.isServiceRunning
     val isMicActive: StateFlow<Boolean> = SophiaServiceBridge.isMicActive
@@ -259,6 +265,42 @@ class SophiaViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             _isUpdating.value = false
+        }
+    }
+
+    fun downloadReport() {
+        viewModelScope.launch {
+            _reportStatus.value = "Generating report..."
+            refreshPermissions()
+            val perms = _permissions.value
+            val currentSettings = _settings.value
+            val reportText = ReportExporter.buildReportText(
+                appVersion = BuildConfig.VERSION_NAME,
+                deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+                androidVersion = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                providerName = currentSettings.provider.displayName,
+                modelOverride = currentSettings.modelOverride,
+                dryRun = currentSettings.dryRun,
+                permissionsSummary = mapOf(
+                    "micGranted" to perms.micGranted,
+                    "notificationsGranted" to perms.notificationsGranted,
+                    "contactsGranted" to perms.contactsGranted,
+                    "overlayGranted" to perms.overlayGranted,
+                    "accessibilityEnabled" to perms.accessibilityEnabled,
+                    "batteryIgnored" to perms.batteryIgnored,
+                    "shizukuRunning" to perms.shizukuRunning,
+                    "shizukuPermitted" to perms.shizukuPermitted
+                ),
+                chatLog = chatLog.value,
+                taskHistory = taskHistory.value
+            )
+            val saveRes = withContext(Dispatchers.IO) {
+                ReportExporter.saveReportToDownloads(appContext, reportText)
+            }
+            _reportStatus.value = saveRes.fold(
+                onSuccess = { path -> "Saved report to $path" },
+                onFailure = { err -> "Failed to save report: ${err.message}" }
+            )
         }
     }
 }
