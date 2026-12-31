@@ -67,6 +67,9 @@ object SophiaServiceBridge {
     private val _pendingConfirmation = MutableStateFlow<PendingConfirmation?>(null)
     val pendingConfirmation: StateFlow<PendingConfirmation?> = _pendingConfirmation.asStateFlow()
 
+    private val _lastLlmStatus = MutableStateFlow("Not called yet")
+    val lastLlmStatus: StateFlow<String> = _lastLlmStatus.asStateFlow()
+
     @Volatile
     internal var activeService: SophiaForegroundService? = null
 
@@ -93,6 +96,10 @@ object SophiaServiceBridge {
 
     internal fun setPendingConfirmation(pending: PendingConfirmation?) {
         _pendingConfirmation.value = pending
+    }
+
+    internal fun setLlmStatus(status: String) {
+        _lastLlmStatus.value = status
     }
 
     fun toggleMic() {
@@ -139,10 +146,16 @@ class SophiaForegroundService : Service() {
         createNotificationChannel()
 
         settingsRepo = SettingsRepository(this)
-        llmClient = LlmClient(logger = { msg -> android.util.Log.d("SophiaLLM", msg) })
+        llmClient = LlmClient(logger = { msg ->
+            android.util.Log.d("SophiaLLM", msg)
+            SophiaServiceBridge.setLlmStatus(msg)
+        })
         intentParser = IntentParser(
             llmClient = llmClient,
-            logger = { msg -> android.util.Log.d("SophiaNLU", msg) }
+            logger = { msg ->
+                android.util.Log.d("SophiaNLU", msg)
+                SophiaServiceBridge.setLlmStatus(msg)
+            }
         )
         safetyManager = SafetyManager(File(filesDir, "logs/actions.log"))
         shizukuExecutor = ShizukuExecutor()

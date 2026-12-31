@@ -142,5 +142,17 @@ class IntentParserTest {
         val greeting = parser.ruleParse(parser.normalizeCommand("good morning"))
         assertEquals(SophiaActions.ANSWER_QUESTION, greeting.action)
         assertTrue(greeting.reply.contains("Good morning"))
+
+        val mediaPause = parser.ruleParse(parser.normalizeCommand("pause music"))
+        assertEquals(SophiaActions.MEDIA_CONTROL, mediaPause.action)
+        assertEquals("pause", mediaPause.args["command"])
+
+        val wifi = parser.ruleParse(parser.normalizeCommand("open wifi settings"))
+        assertEquals(SophiaActions.OPEN_SETTINGS, wifi.action)
+        assertEquals("wifi", wifi.args["panel"])
+
+        val maps = parser.ruleParse(parser.normalizeCommand("navigate to Chennai Central"))
+        assertEquals(SophiaActions.OPEN_URL, maps.action)
+        assertTrue(maps.args["url"].toString().contains("google.com/maps/dir"))
     }
 }

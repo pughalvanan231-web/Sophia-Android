@@ -12,6 +12,8 @@ import android.media.AudioManager
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.Settings
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.sophia.assistant.model.ExecutionResult
 import com.sophia.assistant.model.IntentStep
@@ -156,6 +158,8 @@ class ActionExecutor(
                 mode = (args["mode"] ?: "up").toString(),
                 percent = (args["percent"] as? Number)?.toInt()
             )
+            SophiaActions.MEDIA_CONTROL -> controlMedia((args["command"] ?: "toggle").toString())
+            SophiaActions.OPEN_SETTINGS -> openSettingsPanel((args["panel"] ?: "general").toString())
 
             // Tier 2: AccessibilityService & Device Admin
             SophiaActions.TAP_TEXT -> withAccessibility { it.tapText((args["text"] ?: "").toString()) }
@@ -215,6 +219,42 @@ class ActionExecutor(
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)
         return ExecutionResult(true, "Opened $target ($pkg).", data = mapOf("package" to pkg))
+    }
+
+    private fun controlMedia(command: String): ExecutionResult {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val keyCode = when (command.trim().lowercase()) {
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            "next", "skip" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous", "prev", "back" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            "stop" -> KeyEvent.KEYCODE_MEDIA_STOP
+            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        return ExecutionResult(true, "Media command '$command' sent.")
+    }
+
+    private fun openSettingsPanel(panel: String): ExecutionResult {
+        val action = when (panel.trim().lowercase()) {
+            "wifi", "wi-fi", "internet" -> Settings.ACTION_WIFI_SETTINGS
+            "bluetooth", "bt" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "display", "brightness", "screen" -> Settings.ACTION_DISPLAY_SETTINGS
+            "sound", "audio", "volume" -> Settings.ACTION_SOUND_SETTINGS
+            "battery", "power" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "location", "gps" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "apps", "applications" -> Settings.ACTION_APPLICATION_SETTINGS
+            "network", "mobile data" -> Settings.ACTION_WIRELESS_SETTINGS
+            else -> Settings.ACTION_SETTINGS
+        }
+        val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        return try {
+            context.startActivity(intent)
+            ExecutionResult(true, "Opened $panel settings.")
+        } catch (t: Throwable) {
+            ExecutionResult(false, "Failed to open $panel settings: ${t.message}")
+        }
     }
 
     private fun openUrl(rawUrl: String): ExecutionResult {

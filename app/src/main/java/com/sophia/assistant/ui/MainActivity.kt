@@ -112,6 +112,7 @@ fun SophiaAppScreen(vm: SophiaViewModel = viewModel()) {
     val updateStatus by vm.updateStatus.collectAsState()
     val isUpdating by vm.isUpdating.collectAsState()
     val reportStatus by vm.reportStatus.collectAsState()
+    val lastLlmStatus by vm.lastLlmStatus.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -261,6 +262,7 @@ fun SophiaAppScreen(vm: SophiaViewModel = viewModel()) {
                     updateStatus = updateStatus,
                     isUpdating = isUpdating,
                     reportStatus = reportStatus,
+                    lastLlmStatus = lastLlmStatus,
                     onProviderChange = { vm.updateProvider(it) },
                     onGroqKeyChange = { vm.updateGroqKey(it) },
                     onOpenRouterKeyChange = { vm.updateOpenRouterKey(it) },
@@ -553,6 +555,7 @@ private fun SettingsTab(
     updateStatus: String,
     isUpdating: Boolean,
     reportStatus: String,
+    lastLlmStatus: String,
     onProviderChange: (LlmProvider) -> Unit,
     onGroqKeyChange: (String) -> Unit,
     onOpenRouterKeyChange: (String) -> Unit,
@@ -606,6 +609,11 @@ private fun SettingsTab(
             label = { Text("Model Override (optional)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = "LLM Status: $lastLlmStatus",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         SettingSwitchRow(

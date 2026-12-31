@@ -20,6 +20,8 @@ object ReportExporter {
         androidVersion: String,
         providerName: String,
         modelOverride: String,
+        llmKeyConfigured: Boolean = false,
+        lastLlmStatus: String = "",
         dryRun: Boolean,
         permissionsSummary: Map<String, Boolean>,
         chatLog: List<ChatLogEntry>,
@@ -35,6 +37,10 @@ object ReportExporter {
             appendLine("App Version: v$appVersion")
             appendLine("Device: $deviceModel (Android $androidVersion)")
             appendLine("LLM Provider: $providerName" + if (modelOverride.isNotBlank()) " ($modelOverride)" else "")
+            appendLine("LLM Key Configured: $llmKeyConfigured")
+            if (lastLlmStatus.isNotBlank()) {
+                appendLine("Last LLM Status: $lastLlmStatus")
+            }
             appendLine("Dry Run Mode: $dryRun")
             appendLine()
 

@@ -82,6 +82,8 @@ class IntentParser(
             - send_sms(number, text)
             - flashlight(state: on|off)
             - volume(mode: up|down|mute|set, percent)
+            - media_control(command: play|pause|next|previous|stop|toggle)
+            - open_settings(panel: wifi|bluetooth|display|sound|battery|location|apps|general)
             - answer_question(question) [put concise spoken answer in "reply"]
             - generate_and_type(prompt) [for creative/letter/email/message writing]
             - force_stop_app(target)
@@ -253,11 +255,8 @@ class IntentParser(
     }
 
     fun validateIntent(payload: JSONObject): ParsedIntent {
-        val reply = payload.opt("reply") as? String ?: return fallbackUnknown()
-        if (reply.isBlank()) return fallbackUnknown()
-
-        val needsConfirmRaw = payload.opt("needs_confirmation")
-        if (needsConfirmRaw !is Boolean) return fallbackUnknown()
+        val rawReply = (payload.opt("reply") as? String)?.trim().orEmpty()
+        val needsConfirmRaw = payload.opt("needs_confirmation") as? Boolean
 
         if (payload.has("steps")) {
             val rawSteps = payload.optJSONArray("steps") ?: return fallbackUnknown()
@@ -293,8 +292,8 @@ class IntentParser(
                 action = validatedSteps.first().action,
                 args = validatedSteps.first().args,
                 steps = validatedSteps,
-                needsConfirmation = if (hasDestructive) true else needsConfirmRaw,
-                reply = reply.trim()
+                needsConfirmation = if (hasDestructive) true else (needsConfirmRaw ?: false),
+                reply = rawReply.ifBlank { "Done." }
             )
         }
 
@@ -317,7 +316,7 @@ class IntentParser(
         val finalNeedsConfirm = when {
             action in SophiaActions.DESTRUCTIVE -> true
             action in SophiaActions.READ_ONLY -> false
-            else -> needsConfirmRaw
+            else -> (needsConfirmRaw ?: false)
         }
 
         return ParsedIntent(
@@ -325,7 +324,7 @@ class IntentParser(
             args = args,
             steps = null,
             needsConfirmation = finalNeedsConfirm,
-            reply = reply.trim()
+            reply = if (action == SophiaActions.UNKNOWN) rawReply.ifBlank { DEFAULT_UNKNOWN_REPLY } else rawReply.ifBlank { "Done." }
         )
     }
 
@@ -411,7 +410,7 @@ class IntentParser(
             )
         }
 
-        Regex("^(?:tap|click|press)(?:\\s+on)?\\s+(.+)$").find(normalizedText)?.let { m ->
+        Regex("^(?:tap|click|press|select|choose)(?:\\s+on)?\\s+(.+)$").find(normalizedText)?.let { m ->
             val target = m.groupValues[1].trim()
             return ParsedIntent(
                 action = SophiaActions.TAP_TEXT,
@@ -475,6 +474,74 @@ class IntentParser(
         }
         if (Regex("^(?:mute|mute volume)$").matches(normalizedText)) {
             return ParsedIntent(SophiaActions.VOLUME, mapOf("mode" to "mute"), reply = "Muting volume.")
+        }
+
+        // Media controls & YouTube/Spotify playback
+        if (Regex("^(?:pause|pause music|pause video|pause media)$").matches(normalizedText)) {
+            return ParsedIntent(SophiaActions.MEDIA_CONTROL, mapOf("command" to "pause"), reply = "Pausing media.")
+        }
+        if (Regex("^(?:play|resume|play music|resume music|resume playback)$").matches(normalizedText)) {
+            return ParsedIntent(SophiaActions.MEDIA_CONTROL, mapOf("command" to "play"), reply = "Playing media.")
+        }
+        if (Regex("^(?:next|next song|next track|skip|skip song|skip track)$").matches(normalizedText)) {
+            return ParsedIntent(SophiaActions.MEDIA_CONTROL, mapOf("command" to "next"), reply = "Skipping to next track.")
+        }
+        if (Regex("^(?:previous|previous song|previous track|prev song|prev track)$").matches(normalizedText)) {
+            return ParsedIntent(SophiaActions.MEDIA_CONTROL, mapOf("command" to "previous"), reply = "Going to previous track.")
+        }
+        if (Regex("^(?:stop music|stop media|stop playback)$").matches(normalizedText)) {
+            return ParsedIntent(SophiaActions.MEDIA_CONTROL, mapOf("command" to "stop"), reply = "Stopping media.")
+        }
+        Regex("^play\\s+(.+?)\\s+(?:on|in)\\s+youtube$").find(normalizedText)?.let { m ->
+            val q = m.groupValues[1].trim()
+            val encoded = URLEncoder.encode(q, StandardCharsets.UTF_8.name())
+            return ParsedIntent(
+                action = SophiaActions.OPEN_URL,
+                args = mapOf("url" to "https://www.youtube.com/results?search_query=$encoded"),
+                reply = "Searching YouTube for $q."
+            )
+        }
+        Regex("^play\\s+(.+?)\\s+(?:on|in)\\s+spotify$").find(normalizedText)?.let { m ->
+            val q = m.groupValues[1].trim()
+            val encoded = URLEncoder.encode(q, StandardCharsets.UTF_8.name())
+            return ParsedIntent(
+                action = SophiaActions.OPEN_URL,
+                args = mapOf("url" to "https://open.spotify.com/search/$encoded"),
+                reply = "Searching Spotify for $q."
+            )
+        }
+
+        // Google Maps navigation
+        Regex("^(?:navigate to|directions to|take me to|route to)\\s+(.+)$").find(normalizedText)?.let { m ->
+            val place = m.groupValues[1].trim()
+            val encoded = URLEncoder.encode(place, StandardCharsets.UTF_8.name())
+            return ParsedIntent(
+                action = SophiaActions.OPEN_URL,
+                args = mapOf("url" to "https://www.google.com/maps/dir/?api=1&destination=$encoded"),
+                reply = "Starting directions to $place."
+            )
+        }
+
+        // System Settings panels
+        Regex("^(?:open|show|go to)\\s+(wifi|wi-fi|bluetooth|display|brightness|sound|audio|battery|location|gps|apps|network)\\s+settings$").find(normalizedText)?.let { m ->
+            val panel = m.groupValues[1].trim()
+            return ParsedIntent(
+                action = SophiaActions.OPEN_SETTINGS,
+                args = mapOf("panel" to panel),
+                reply = "Opening $panel settings."
+            )
+        }
+
+        // SMS quick send
+        Regex("^(?:send\\s+)?sms\\s+to\\s+(.+?)\\s+(?:saying|message|text)\\s+(.+)$").find(normalizedText)?.let { m ->
+            val recipient = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            return ParsedIntent(
+                action = SophiaActions.SEND_SMS,
+                args = mapOf("number" to recipient, "text" to body),
+                needsConfirmation = true,
+                reply = "Do you want me to send SMS to $recipient?"
+            )
         }
 
         Regex("^set alarm(?:\\s+for)?\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?$").find(normalizedText)?.let { m ->

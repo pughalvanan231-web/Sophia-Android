@@ -75,6 +75,7 @@ class SophiaViewModel(application: Application) : AndroidViewModel(application) 
     val chatLog: StateFlow<List<ChatLogEntry>> = SophiaServiceBridge.chatLog
     val taskHistory = SophiaServiceBridge.taskHistory
     val pendingConfirmation: StateFlow<PendingConfirmation?> = SophiaServiceBridge.pendingConfirmation
+    val lastLlmStatus: StateFlow<String> = SophiaServiceBridge.lastLlmStatus
 
     private val _permissions = MutableStateFlow(PermissionChecklistState())
     val permissions: StateFlow<PermissionChecklistState> = _permissions.asStateFlow()
@@ -280,6 +281,8 @@ class SophiaViewModel(application: Application) : AndroidViewModel(application) 
                 androidVersion = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                 providerName = currentSettings.provider.displayName,
                 modelOverride = currentSettings.modelOverride,
+                llmKeyConfigured = currentSettings.groqKey.isNotBlank() || currentSettings.openRouterKey.isNotBlank(),
+                lastLlmStatus = lastLlmStatus.value,
                 dryRun = currentSettings.dryRun,
                 permissionsSummary = mapOf(
                     "micGranted" to perms.micGranted,

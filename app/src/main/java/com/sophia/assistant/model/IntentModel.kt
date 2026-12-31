@@ -20,6 +20,8 @@ object SophiaActions {
     const val SEND_SMS = "send_sms"
     const val FLASHLIGHT = "flashlight"
     const val VOLUME = "volume"
+    const val MEDIA_CONTROL = "media_control"
+    const val OPEN_SETTINGS = "open_settings"
     const val ANSWER_QUESTION = "answer_question"
     const val GENERATE_AND_TYPE = "generate_and_type"
     const val FORCE_STOP_APP = "force_stop_app"
@@ -31,7 +33,7 @@ object SophiaActions {
         OPEN_APP, OPEN_URL, SEARCH_WEB, TAP_TEXT, TYPE_TEXT, PRESS_KEY,
         SWIPE, SCROLL, GLOBAL_ACTION, WAIT_AND_TAP, SCREENSHOT,
         OPEN_NOTIFICATIONS, LOCK_SCREEN, SET_ALARM, SET_TIMER, DIAL,
-        SEND_SMS, FLASHLIGHT, VOLUME, ANSWER_QUESTION, GENERATE_AND_TYPE,
+        SEND_SMS, FLASHLIGHT, VOLUME, MEDIA_CONTROL, OPEN_SETTINGS, ANSWER_QUESTION, GENERATE_AND_TYPE,
         FORCE_STOP_APP, SHELL_COMMAND, ASK_CLARIFICATION, UNKNOWN
     )
 
