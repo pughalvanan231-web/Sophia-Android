@@ -112,26 +112,75 @@ class SophiaAccessibilityService : AccessibilityService() {
         val node = findNodeByText(root, needle)
             ?: return ExecutionResult(false, "Could not find '$targetText' on screen.")
 
+        return tapNode(node, targetText)
+    }
+
+    suspend fun openChat(contactName: String): ExecutionResult {
+        val needle = contactName.trim()
+        if (needle.isEmpty()) return ExecutionResult(false, "No contact name specified.")
+
+        val root = rootInActiveWindow
+            ?: return ExecutionResult(false, "Cannot access active window. Is Accessibility enabled?")
+
+        // 1. Check currently visible chats first (skipping avatar ImageViews and editable search boxes)
+        findNodeByText(root, needle, skipEditable = true, allowImageFallback = false)?.let { match ->
+            return tapNode(match, needle)
+        }
+
+        // 2. Try in-app search (e.g. WhatsApp "Ask Meta AI or Search" / "Search")
+        val searchNode = findSearchNode(root)
+        if (searchNode != null) {
+            val tappedSearch = tapNode(searchNode, "Search")
+            if (tappedSearch.success) {
+                delay(450L)
+                val typed = typeText(needle)
+                if (typed.success) {
+                    delay(750L)
+                    val updatedRoot = rootInActiveWindow
+                    if (updatedRoot != null) {
+                        findNodeByText(updatedRoot, needle, skipEditable = true, allowImageFallback = false)?.let { resultNode ->
+                            return tapNode(resultNode, needle)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback: scroll down the chat list up to 4 times
+        repeat(4) {
+            val scrolled = scroll("down")
+            if (!scrolled.success) return@repeat
+            delay(450L)
+            val updatedRoot = rootInActiveWindow ?: return@repeat
+            findNodeByText(updatedRoot, needle, skipEditable = true, allowImageFallback = false)?.let { match ->
+                return tapNode(match, needle)
+            }
+        }
+
+        return ExecutionResult(false, "Could not find chat for '$contactName'.")
+    }
+
+    private suspend fun tapNode(node: AccessibilityNodeInfo, label: String): ExecutionResult {
         // Try direct ACTION_CLICK on node or clickable ancestor
         var clickable: AccessibilityNodeInfo? = node
         while (clickable != null && !clickable.isClickable) {
             clickable = clickable.parent
         }
         if (clickable != null && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            return ExecutionResult(true, "Tapped '$targetText'.")
+            return ExecutionResult(true, "Tapped '$label'.")
         }
 
         // Fallback: dispatch tap gesture at node center
         val rect = Rect()
         node.getBoundsInScreen(rect)
         if (rect.isEmpty) {
-            return ExecutionResult(false, "Found '$targetText' but its bounds are empty.")
+            return ExecutionResult(false, "Found '$label' but its bounds are empty.")
         }
         val tapped = dispatchTapGesture(rect.exactCenterX(), rect.exactCenterY())
         return if (tapped) {
-            ExecutionResult(true, "Tapped '$targetText' via gesture.")
+            ExecutionResult(true, "Tapped '$label' via gesture.")
         } else {
-            ExecutionResult(false, "Failed to tap '$targetText'.")
+            ExecutionResult(false, "Failed to tap '$label'.")
         }
     }
 
@@ -288,28 +337,80 @@ class SophiaAccessibilityService : AccessibilityService() {
         return uri.toString()
     }
 
-    private fun findNodeByText(root: AccessibilityNodeInfo, needle: String): AccessibilityNodeInfo? {
-        val lowerNeedle = needle.lowercase()
+    private fun isAvatarOrImageNode(node: AccessibilityNodeInfo): Boolean {
+        val cls = node.className?.toString().orEmpty()
+        if (cls == "android.widget.ImageView" || cls == "android.widget.ImageButton") {
+            return true
+        }
+        val id = node.viewIdResourceName?.lowercase().orEmpty()
+        return id.contains("photo") || id.contains("avatar") || id.contains("picture") || id.contains("contact_photo")
+    }
+
+    private fun findSearchNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-        var partialCandidate: AccessibilityNodeInfo? = null
-
+        var fallback: AccessibilityNodeInfo? = null
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             val text = current.text?.toString()?.trim()?.lowercase().orEmpty()
             val desc = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
-
-            if (text == lowerNeedle || desc == lowerNeedle) {
+            val id = current.viewIdResourceName?.lowercase().orEmpty()
+            if (id.contains("menuitem_search") || id.contains("search_bar") || desc == "search") {
                 return current
             }
-            if (partialCandidate == null && (text.contains(lowerNeedle) || desc.contains(lowerNeedle))) {
-                partialCandidate = current
+            if (fallback == null && (text.contains("search") || desc.contains("search") || id.contains("search"))) {
+                fallback = current
             }
             for (i in 0 until current.childCount) {
                 current.getChild(i)?.let { queue.addLast(it) }
             }
         }
-        return partialCandidate
+        return fallback
+    }
+
+    private fun findNodeByText(
+        root: AccessibilityNodeInfo,
+        needle: String,
+        skipEditable: Boolean = false,
+        allowImageFallback: Boolean = true
+    ): AccessibilityNodeInfo? {
+        val lowerNeedle = needle.lowercase()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+
+        var exactTextNonImg: AccessibilityNodeInfo? = null
+        var exactDescNonImg: AccessibilityNodeInfo? = null
+        var partialTextNonImg: AccessibilityNodeInfo? = null
+        var partialDescNonImg: AccessibilityNodeInfo? = null
+        var imageCandidate: AccessibilityNodeInfo? = null
+
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            if (!(skipEditable && current.isEditable)) {
+                val text = current.text?.toString()?.trim()?.lowercase().orEmpty()
+                val desc = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+                val isImg = isAvatarOrImageNode(current)
+
+                if (!isImg) {
+                    if (text == lowerNeedle && exactTextNonImg == null) exactTextNonImg = current
+                    else if (desc == lowerNeedle && exactDescNonImg == null) exactDescNonImg = current
+                    else if (text.contains(lowerNeedle) && partialTextNonImg == null) partialTextNonImg = current
+                    else if (desc.contains(lowerNeedle) && partialDescNonImg == null) partialDescNonImg = current
+                } else if (allowImageFallback && imageCandidate == null &&
+                    (text == lowerNeedle || desc == lowerNeedle || text.contains(lowerNeedle) || desc.contains(lowerNeedle))
+                ) {
+                    imageCandidate = current
+                }
+            }
+            for (i in 0 until current.childCount) {
+                current.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return exactTextNonImg
+            ?: exactDescNonImg
+            ?: partialTextNonImg
+            ?: partialDescNonImg
+            ?: imageCandidate
     }
 
     private fun findFirstEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {

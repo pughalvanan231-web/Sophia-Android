@@ -5,6 +5,7 @@ object SophiaActions {
     const val OPEN_URL = "open_url"
     const val SEARCH_WEB = "search_web"
     const val TAP_TEXT = "tap_text"
+    const val OPEN_CHAT = "open_chat"
     const val TYPE_TEXT = "type_text"
     const val PRESS_KEY = "press_key"
     const val SWIPE = "swipe"
@@ -30,7 +31,7 @@ object SophiaActions {
     const val UNKNOWN = "unknown"
 
     val ALLOWED: Set<String> = setOf(
-        OPEN_APP, OPEN_URL, SEARCH_WEB, TAP_TEXT, TYPE_TEXT, PRESS_KEY,
+        OPEN_APP, OPEN_URL, SEARCH_WEB, TAP_TEXT, OPEN_CHAT, TYPE_TEXT, PRESS_KEY,
         SWIPE, SCROLL, GLOBAL_ACTION, WAIT_AND_TAP, SCREENSHOT,
         OPEN_NOTIFICATIONS, LOCK_SCREEN, SET_ALARM, SET_TIMER, DIAL,
         SEND_SMS, FLASHLIGHT, VOLUME, MEDIA_CONTROL, OPEN_SETTINGS, ANSWER_QUESTION, GENERATE_AND_TYPE,

@@ -163,6 +163,7 @@ class ActionExecutor(
 
             // Tier 2: AccessibilityService & Device Admin
             SophiaActions.TAP_TEXT -> withAccessibility { it.tapText((args["text"] ?: "").toString()) }
+            SophiaActions.OPEN_CHAT -> withAccessibility { it.openChat((args["contact"] ?: args["text"] ?: "").toString()) }
             SophiaActions.WAIT_AND_TAP -> withAccessibility {
                 val timeout = (args["timeout_ms"] as? Number)?.toLong() ?: 5000L
                 it.waitAndTap((args["text"] ?: "").toString(), timeout)

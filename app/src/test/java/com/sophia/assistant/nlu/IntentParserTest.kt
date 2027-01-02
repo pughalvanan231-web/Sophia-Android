@@ -136,8 +136,8 @@ class IntentParserTest {
         assertEquals("hello", writeHello.args["text"])
 
         val chatNav = parser.ruleParse(parser.normalizeCommand("go to pugal Vaanam chat"))
-        assertEquals(SophiaActions.TAP_TEXT, chatNav.action)
-        assertEquals("pugal vaanam", chatNav.args["text"])
+        assertEquals(SophiaActions.OPEN_CHAT, chatNav.action)
+        assertEquals("pugal vaanam", chatNav.args["contact"])
 
         val greeting = parser.ruleParse(parser.normalizeCommand("good morning"))
         assertEquals(SophiaActions.ANSWER_QUESTION, greeting.action)

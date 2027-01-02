@@ -67,6 +67,7 @@ class IntentParser(
             - open_url(url)
             - search_web(query)
             - tap_text(text)
+            - open_chat(contact) [opens a chat/conversation by name, using search/scroll if not visible]
             - type_text(text)
             - press_key(key)
             - swipe(direction, duration_ms)
@@ -102,7 +103,7 @@ class IntentParser(
             Output: {"action": "tap_text", "args": {"text": "New note"}, "needs_confirmation": false, "reply": "Creating a new note."}
 
             User: "go to pugal vaanam chat"
-            Output: {"action": "tap_text", "args": {"text": "pugal vaanam"}, "needs_confirmation": false, "reply": "Opening pugal vaanam chat."}
+            Output: {"action": "open_chat", "args": {"contact": "pugal vaanam"}, "needs_confirmation": false, "reply": "Opening pugal vaanam chat."}
 
             User: "hello"
             Output: {"action": "answer_question", "args": {"question": "hello"}, "needs_confirmation": false, "reply": "Hello! How can I help you?"}
@@ -614,8 +615,28 @@ class IntentParser(
             }
         }
 
-        // 13b. Go to / open <contact> chat or screen element (e.g. "go to pugal vaanam chat")
-        Regex("^(?:go to|open|select|switch to)\\s+(.+?)\\s+(?:chat|conversation|dm|profile|tab|page)$").find(normalizedText)?.let { m ->
+        // 13b. Go to / open <contact> chat (uses open_chat with search + scroll) or screen element
+        Regex("^(?:go to|open|select|switch to)\\s+(.+?)\\s+(?:chat|conversation|dm)$").find(normalizedText)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty()) {
+                return ParsedIntent(
+                    action = SophiaActions.OPEN_CHAT,
+                    args = mapOf("contact" to target),
+                    reply = "Opening $target chat."
+                )
+            }
+        }
+        Regex("^(?:open|go to)\\s+(?:chat|conversation|dm)\\s+(?:with\\s+)?(.+)$").find(normalizedText)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty()) {
+                return ParsedIntent(
+                    action = SophiaActions.OPEN_CHAT,
+                    args = mapOf("contact" to target),
+                    reply = "Opening $target chat."
+                )
+            }
+        }
+        Regex("^(?:go to|open|select|switch to)\\s+(.+?)\\s+(?:profile|tab|page)$").find(normalizedText)?.let { m ->
             val target = m.groupValues[1].trim()
             if (target.isNotEmpty()) {
                 return ParsedIntent(
